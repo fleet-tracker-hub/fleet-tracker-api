@@ -2,6 +2,7 @@ package hub.fleettracker.shipment.service;
 
 import hub.fleettracker.shipment.domain.Driver;
 import hub.fleettracker.shipment.domain.Vehicle;
+import hub.fleettracker.shipment.repository.InMemoryShipmentRepository;
 import hub.fleettracker.shipment.security.DemoUsers;
 import java.util.List;
 import org.springframework.stereotype.Component;

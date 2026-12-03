@@ -1,4 +1,4 @@
-package hub.fleettracker.shipment.web;
+package hub.fleettracker.shipment.controllers;
 
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;

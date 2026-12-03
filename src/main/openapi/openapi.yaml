@@ -1,0 +1,362 @@
+openapi: 3.0.3
+info:
+  title: Fleet Tracker API
+  description: |
+    Staff FL-1 shipment contract (Peach Line Dispatch).
+    Canonical with `endpoints.md` and `examples/`.
+  version: 0.1.0
+servers:
+  - url: http://localhost:18080
+    description: Local fleet-tracker-api
+security:
+  - bearerAuth: []
+tags:
+  - name: Shipments
+  - name: Drivers
+  - name: Vehicles
+paths:
+  /v1/shipments:
+    get:
+      tags: [Shipments]
+      operationId: listShipments
+      summary: List shipments by status
+      parameters:
+        - name: status
+          in: query
+          required: true
+          description: One of unassigned | assigned | en_route (lowercase; matches Peach Line staff UI)
+          schema:
+            type: string
+            example: unassigned
+
+      responses:
+        '200':
+          description: Shipment list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/shipments/{shipmentId}:
+    get:
+      tags: [Shipments]
+      operationId: getShipment
+      summary: Get shipment by id
+      parameters:
+        - $ref: '#/components/parameters/ShipmentId'
+      responses:
+        '200':
+          description: Shipment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/shipments/{shipmentId}/assignment:
+    post:
+      tags: [Shipments]
+      operationId: assignShipment
+      summary: Assign driver and vehicle to an unassigned shipment
+      parameters:
+        - $ref: '#/components/parameters/ShipmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignShipmentRequest'
+            example:
+              driverId: 00000000-0000-4000-a000-000000000002
+              vehicleId: veh_van_18
+              notes: Customer prefers rear alley
+      responses:
+        '200':
+          description: Assigned shipment (includes driver queue snippet)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignShipmentResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Shipment already assigned (or not unassigned)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                type: https://fleet-tracker.local/problems/shipment-conflict
+                title: Shipment conflict
+                status: 409
+                detail: Shipment PL-1042 is assigned and cannot be assigned again.
+                instance: /v1/shipments/PL-1042/assignment
+                shipmentId: PL-1042
+                reasonCode: ALREADY_ASSIGNED
+  /v1/shipments/{shipmentId}/delivery-actions/en-route:
+    post:
+      tags: [Shipments]
+      operationId: markShipmentEnRoute
+      summary: Mark an assigned shipment en_route
+      parameters:
+        - $ref: '#/components/parameters/ShipmentId'
+      responses:
+        '200':
+          description: Shipment now en_route (idempotent if already en_route)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Invalid status transition
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                type: https://fleet-tracker.local/problems/shipment-conflict
+                title: Shipment conflict
+                status: 409
+                detail: Shipment PL-1042 is unassigned; only assigned shipments can be marked en_route.
+                instance: /v1/shipments/PL-1042/delivery-actions/en-route
+                shipmentId: PL-1042
+                reasonCode: INVALID_STATUS_TRANSITION
+  /v1/drivers:
+    get:
+      tags: [Drivers]
+      operationId: listDrivers
+      summary: List drivers
+      parameters:
+        - name: available
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Driver list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/drivers/me/queue:
+    get:
+      tags: [Drivers]
+      operationId: getMyDriverQueue
+      summary: Current driver's assignment queue
+      responses:
+        '200':
+          description: Driver queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverQueue'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/vehicles:
+    get:
+      tags: [Vehicles]
+      operationId: listVehicles
+      summary: List vehicles
+      parameters:
+        - name: available
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Vehicle list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: UUID or JWT
+      description: Local demo uses Bearer user-uuid; production uses FusionAuth access_token.
+  parameters:
+    ShipmentId:
+      name: shipmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        example: PL-1042
+  responses:
+    Forbidden:
+      description: Not permitted
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Shipment not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+  schemas:
+    ShipmentStatus:
+      type: string
+      enum: [unassigned, assigned, en_route]
+    Address:
+      type: object
+      required: [line1, city, state, postalCode]
+      properties:
+        line1: { type: string }
+        city: { type: string }
+        state: { type: string }
+        postalCode: { type: string }
+    Assignment:
+      type: object
+      required: [vehicleId, driverId, assignedAt, assignedById]
+      properties:
+        vehicleId: { type: string }
+        driverId: { type: string, format: uuid }
+        assignedAt: { type: string, format: date-time }
+        assignedById: { type: string, format: uuid }
+    QueueItem:
+      type: object
+      required: [id, sequence, status, pickupArea, dropoffArea, windowStart, windowEnd]
+      properties:
+        id: { type: string }
+        sequence: { type: integer }
+        status: { $ref: '#/components/schemas/ShipmentStatus' }
+        pickupArea: { type: string }
+        dropoffArea: { type: string }
+        windowStart: { type: string, example: "09:00" }
+        windowEnd: { type: string, example: "11:00" }
+        assignedVehicleId: { type: string }
+    DriverQueueSnippet:
+      type: object
+      required: [driverId, position, items]
+      properties:
+        driverId: { type: string, format: uuid }
+        position: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/QueueItem' }
+    Shipment:
+      type: object
+      required:
+        - id
+        - pickupAddress
+        - pickupArea
+        - dropoffAddress
+        - dropoffArea
+        - windowStart
+        - windowEnd
+        - status
+      properties:
+        id: { type: string, example: PL-1042 }
+        pickupAddress: { $ref: '#/components/schemas/Address' }
+        pickupArea: { type: string }
+        dropoffAddress: { $ref: '#/components/schemas/Address' }
+        dropoffArea: { type: string }
+        windowStart: { type: string }
+        windowEnd: { type: string }
+        notes: { type: string }
+        status: { $ref: '#/components/schemas/ShipmentStatus' }
+        assignedDriverId: { type: string, format: uuid }
+        assignedVehicleId: { type: string }
+        assignment: { $ref: '#/components/schemas/Assignment' }
+        queue: { $ref: '#/components/schemas/DriverQueueSnippet' }
+    AssignShipmentRequest:
+      type: object
+      required: [driverId, vehicleId]
+      properties:
+        driverId: { type: string, format: uuid }
+        vehicleId: { type: string }
+        notes: { type: string }
+    AssignShipmentResponse:
+      allOf:
+        - $ref: '#/components/schemas/Shipment'
+        - type: object
+          required: [queue]
+          properties:
+            queue: { $ref: '#/components/schemas/DriverQueueSnippet' }
+    ShipmentListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Shipment' }
+    Driver:
+      type: object
+      required: [id, name, available]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        available: { type: boolean }
+    DriverListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Driver' }
+    DriverQueue:
+      type: object
+      required: [driverId, generatedAt, items]
+      properties:
+        driverId: { type: string, format: uuid }
+        generatedAt: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/QueueItem' }
+    Vehicle:
+      type: object
+      required: [id, name, kind, available]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind:
+          type: string
+          enum: [van, sprinter, cargo]
+        available: { type: boolean }
+    VehicleListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Vehicle' }
+    ProblemDetails:
+      type: object
+      description: RFC 7807 problem+json used for 403/404/409
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        shipmentId: { type: string }
+        callerUserId: { type: string, format: uuid }
+        callerRoles:
+          type: array
+          items: { type: string }
+        assignedDriverId: { type: string, format: uuid }
+        reasonCode:
+          type: string
+          description: ALREADY_ASSIGNED, NOT_ASSIGNED_DRIVER, FORBIDDEN_ROLE, DRIVER_REQUIRED, INVALID_STATUS_TRANSITION, …

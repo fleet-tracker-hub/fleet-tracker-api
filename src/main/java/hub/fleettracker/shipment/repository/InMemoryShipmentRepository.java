@@ -1,4 +1,4 @@
-package hub.fleettracker.shipment.service;
+package hub.fleettracker.shipment.repository;
 
 import hub.fleettracker.shipment.domain.Address;
 import hub.fleettracker.shipment.domain.Shipment;

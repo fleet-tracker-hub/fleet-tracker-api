@@ -3,6 +3,7 @@ package hub.fleettracker.shipment.service;
 import hub.fleettracker.shipment.domain.Assignment;
 import hub.fleettracker.shipment.domain.Shipment;
 import hub.fleettracker.shipment.domain.ShipmentStatus;
+import hub.fleettracker.shipment.repository.ShipmentRepository;
 import hub.fleettracker.shipment.security.DemoUsers;
 import hub.fleettracker.shipment.security.FleetUser;
 import hub.fleettracker.shipment.web.dto.AddressDto;

@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import hub.fleettracker.shipment.security.DemoUsers;
-import hub.fleettracker.shipment.service.InMemoryShipmentRepository;
+import hub.fleettracker.shipment.repository.InMemoryShipmentRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
