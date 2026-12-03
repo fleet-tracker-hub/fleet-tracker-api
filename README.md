@@ -25,6 +25,12 @@ Staff statuses: `unassigned` | `assigned` | `en_route`. Shipment ids: `PL-1042`,
 
 Local auth: `Authorization: Bearer <user-uuid>` (FusionAuth persona ids). Roles: `manager`, `driver`, `viewer`.
 
+## OpenAPI
+
+FL-1 contract: `src/main/openapi/openapi.yaml` (canonical also in `fleet-tracker-platform/contracts/fleet-api/openapi.yaml`).
+
+`mvn generate-sources` / `mvn test` runs `openapi-generator-maven-plugin` → interfaces under `hub.fleettracker.shipment.generated.openapi`.
+
 ## Test
 
 ```bash
