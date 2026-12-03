@@ -4,6 +4,7 @@ import hub.fleettracker.shipment.security.SecuritySupport;
 import hub.fleettracker.shipment.service.ShipmentService;
 import hub.fleettracker.shipment.web.dto.AssignShipmentRequest;
 import hub.fleettracker.shipment.web.dto.AssignShipmentResponse;
+import hub.fleettracker.shipment.web.dto.ItemListResponse;
 import hub.fleettracker.shipment.web.dto.ShipmentResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,6 +25,11 @@ public class ShipmentController {
 
   public ShipmentController(ShipmentService shipmentService) {
     this.shipmentService = shipmentService;
+  }
+
+  @GetMapping
+  ItemListResponse<ShipmentResponse> list(@RequestParam String status) {
+    return shipmentService.listShipments(status, SecuritySupport.currentUser());
   }
 
   @PostMapping("/{shipmentId}/assignment")
@@ -39,8 +46,8 @@ public class ShipmentController {
     return shipmentService.getShipment(shipmentId, SecuritySupport.currentUser());
   }
 
-  @PostMapping("/{shipmentId}/delivery-actions/arrive")
-  ShipmentResponse arrive(@PathVariable String shipmentId) {
-    return shipmentService.markArrived(shipmentId, SecuritySupport.currentUser());
+  @PostMapping("/{shipmentId}/delivery-actions/en-route")
+  ShipmentResponse enRoute(@PathVariable String shipmentId) {
+    return shipmentService.markEnRoute(shipmentId, SecuritySupport.currentUser());
   }
 }

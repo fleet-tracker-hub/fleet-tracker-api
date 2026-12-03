@@ -12,7 +12,7 @@ public record ProblemDetails(
     String shipmentId,
     UUID callerUserId,
     List<String> callerRoles,
-    UUID assignedDriverUserId,
+    UUID assignedDriverId,
     String reasonCode
 ) {
 }

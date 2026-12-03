@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record DriverQueueResponse(
-    UUID driverUserId,
+    UUID driverId,
     Instant generatedAt,
     List<QueueItemResponse> items
 ) {

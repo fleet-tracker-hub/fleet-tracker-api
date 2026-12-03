@@ -1,6 +1,7 @@
 package hub.fleettracker.shipment.service;
 
 import hub.fleettracker.shipment.domain.Shipment;
+import hub.fleettracker.shipment.domain.ShipmentStatus;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,7 +12,9 @@ public interface ShipmentRepository {
 
   Collection<Shipment> findAll();
 
-  Collection<Shipment> findByDriver(UUID driverUserId);
+  Collection<Shipment> findByStatus(ShipmentStatus status);
+
+  Collection<Shipment> findByDriver(UUID driverId);
 
   Shipment save(Shipment shipment);
 }

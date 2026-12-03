@@ -2,14 +2,19 @@ package hub.fleettracker.shipment.service;
 
 import hub.fleettracker.shipment.domain.Assignment;
 import hub.fleettracker.shipment.domain.Shipment;
+import hub.fleettracker.shipment.domain.ShipmentStatus;
 import hub.fleettracker.shipment.security.DemoUsers;
 import hub.fleettracker.shipment.security.FleetUser;
+import hub.fleettracker.shipment.web.dto.AddressDto;
 import hub.fleettracker.shipment.web.dto.AssignShipmentRequest;
 import hub.fleettracker.shipment.web.dto.AssignShipmentResponse;
 import hub.fleettracker.shipment.web.dto.AssignmentResponse;
 import hub.fleettracker.shipment.web.dto.DriverQueueResponse;
+import hub.fleettracker.shipment.web.dto.DriverResponse;
+import hub.fleettracker.shipment.web.dto.ItemListResponse;
 import hub.fleettracker.shipment.web.dto.QueueItemResponse;
 import hub.fleettracker.shipment.web.dto.ShipmentResponse;
+import hub.fleettracker.shipment.web.dto.VehicleResponse;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,38 +26,67 @@ import org.springframework.stereotype.Service;
 public class ShipmentService {
 
   private final ShipmentRepository repository;
+  private final FleetCatalog catalog;
   private final Clock clock;
 
-  public ShipmentService(ShipmentRepository repository, Clock clock) {
+  public ShipmentService(ShipmentRepository repository, FleetCatalog catalog, Clock clock) {
     this.repository = repository;
+    this.catalog = catalog;
     this.clock = clock;
   }
 
+  public ItemListResponse<ShipmentResponse> listShipments(String status, FleetUser caller) {
+    requireManager(caller);
+    ShipmentStatus parsed = parseStatus(status);
+    List<ShipmentResponse> items = repository.findByStatus(parsed).stream()
+        .map(this::toShipmentResponse)
+        .toList();
+    return new ItemListResponse<>(items);
+  }
+
+  public ItemListResponse<DriverResponse> listDrivers(boolean availableOnly, FleetUser caller) {
+    requireManager(caller);
+    List<DriverResponse> items = catalog.drivers(availableOnly).stream()
+        .map(driver -> new DriverResponse(driver.id(), driver.name(), driver.available()))
+        .toList();
+    return new ItemListResponse<>(items);
+  }
+
+  public ItemListResponse<VehicleResponse> listVehicles(boolean availableOnly, FleetUser caller) {
+    requireManager(caller);
+    List<VehicleResponse> items = catalog.vehicles(availableOnly).stream()
+        .map(vehicle -> new VehicleResponse(
+            vehicle.id(), vehicle.name(), vehicle.kind(), vehicle.available()))
+        .toList();
+    return new ItemListResponse<>(items);
+  }
+
   public AssignShipmentResponse assign(String shipmentId, AssignShipmentRequest request, FleetUser caller) {
-    requireDispatcher(caller);
-    requireKnownDriver(request.driverUserId());
+    requireManager(caller);
+    requireKnownDriver(request.driverId());
+    if (!catalog.isKnownVehicle(request.vehicleId())) {
+      throw new IllegalArgumentException("Unknown vehicle id: " + request.vehicleId());
+    }
 
     Shipment shipment = requireShipment(shipmentId);
     Assignment assignment = new Assignment(
         request.vehicleId(),
-        request.driverUserId(),
+        request.driverId(),
         Instant.now(clock),
         caller.id());
-    shipment.assign(assignment);
+    shipment.assign(assignment, request.notes());
     repository.save(shipment);
 
-    List<QueueItemResponse> queueItems = queueItemsForDriver(request.driverUserId());
+    List<QueueItemResponse> queueItems = queueItemsForDriver(request.driverId());
     int position = queueItems.stream()
-        .filter(item -> item.shipmentId().equals(shipmentId))
+        .filter(item -> item.id().equals(shipmentId))
         .map(QueueItemResponse::sequence)
         .findFirst()
         .orElse(1);
 
-    return new AssignShipmentResponse(
-        shipment.id(),
-        shipment.status().name(),
-        toAssignmentResponse(shipment.assignment()),
-        new AssignShipmentResponse.DriverQueueSnippet(request.driverUserId(), position, queueItems));
+    return toAssignResponse(
+        shipment,
+        new AssignShipmentResponse.DriverQueueSnippet(request.driverId(), position, queueItems));
   }
 
   public ShipmentResponse getShipment(String shipmentId, FleetUser caller) {
@@ -61,10 +95,10 @@ public class ShipmentService {
     return toShipmentResponse(shipment);
   }
 
-  public ShipmentResponse markArrived(String shipmentId, FleetUser caller) {
+  public ShipmentResponse markEnRoute(String shipmentId, FleetUser caller) {
     Shipment shipment = requireShipment(shipmentId);
     assertCanReadOrMutate(shipment, caller, "mutate");
-    shipment.markArrived();
+    shipment.markEnRoute();
     repository.save(shipment);
     return toShipmentResponse(shipment);
   }
@@ -75,13 +109,13 @@ public class ShipmentService {
   }
 
   private void assertCanReadOrMutate(Shipment shipment, FleetUser caller, String action) {
-    if (caller.isAdmin()) {
+    if (caller.isManager()) {
       return;
     }
     if (shipment.isAssignedTo(caller.id())) {
       return;
     }
-    UUID assignedDriver = shipment.assignment() == null ? null : shipment.assignment().driverUserId();
+    UUID assignedDriver = shipment.assignment() == null ? null : shipment.assignment().driverId();
     String verb = "retrieve".equals(action) ? "retrieve" : "mutate";
     throw new AssignmentNotPermittedException(
         shipment.id(),
@@ -96,22 +130,22 @@ public class ShipmentService {
             + " it.");
   }
 
-  private void requireDispatcher(FleetUser caller) {
-    if (!caller.isAdmin()) {
+  private void requireManager(FleetUser caller) {
+    if (!caller.isManager()) {
       throw new AssignmentNotPermittedException(
           null,
           caller.id(),
           caller.roles(),
           null,
-          "DISPATCHER_REQUIRED",
-          "Only a dispatcher/admin may assign a shipment.");
+          "MANAGER_REQUIRED",
+          "Only a manager may perform this action.");
     }
   }
 
-  private void requireKnownDriver(UUID driverUserId) {
-    DemoUsers.find(driverUserId)
-        .filter(user -> !user.isAdmin())
-        .orElseThrow(() -> new IllegalArgumentException("Unknown driver user id: " + driverUserId));
+  private void requireKnownDriver(UUID driverId) {
+    DemoUsers.find(driverId)
+        .filter(FleetUser::isDriver)
+        .orElseThrow(() -> new IllegalArgumentException("Unknown driver id: " + driverId));
   }
 
   private Shipment requireShipment(String shipmentId) {
@@ -119,8 +153,19 @@ public class ShipmentService {
         .orElseThrow(() -> new ShipmentNotFoundException(shipmentId));
   }
 
-  private List<QueueItemResponse> queueItemsForDriver(UUID driverUserId) {
-    List<Shipment> assigned = new ArrayList<>(repository.findByDriver(driverUserId));
+  private static ShipmentStatus parseStatus(String status) {
+    if (status == null || status.isBlank()) {
+      throw new IllegalArgumentException("Query parameter status is required");
+    }
+    try {
+      return ShipmentStatus.valueOf(status);
+    } catch (IllegalArgumentException ex) {
+      throw new IllegalArgumentException("Unknown status: " + status);
+    }
+  }
+
+  private List<QueueItemResponse> queueItemsForDriver(UUID driverId) {
+    List<Shipment> assigned = new ArrayList<>(repository.findByDriver(driverId));
     List<QueueItemResponse> items = new ArrayList<>();
     int sequence = 1;
     for (Shipment shipment : assigned) {
@@ -128,30 +173,63 @@ public class ShipmentService {
           shipment.id(),
           sequence++,
           shipment.status().name(),
-          shipment.customerName(),
-          shipment.stopLabel(),
+          shipment.pickupArea(),
+          shipment.dropoffArea(),
+          shipment.windowStart(),
+          shipment.windowEnd(),
           shipment.assignment() == null ? null : shipment.assignment().vehicleId()));
     }
     return items;
   }
 
-  private static AssignmentResponse toAssignmentResponse(Assignment assignment) {
+  private AssignmentResponse toAssignmentResponse(Assignment assignment) {
     return new AssignmentResponse(
         assignment.vehicleId(),
-        assignment.driverUserId(),
+        assignment.driverId(),
         assignment.assignedAt(),
-        assignment.assignedByUserId());
+        assignment.assignedById());
   }
 
-  private static ShipmentResponse toShipmentResponse(Shipment shipment) {
+  private ShipmentResponse toShipmentResponse(Shipment shipment) {
     AssignmentResponse assignment = shipment.assignment() == null
         ? null
         : toAssignmentResponse(shipment.assignment());
+    UUID assignedDriverId = shipment.assignment() == null ? null : shipment.assignment().driverId();
+    String assignedVehicleId = shipment.assignment() == null ? null : shipment.assignment().vehicleId();
     return new ShipmentResponse(
         shipment.id(),
+        AddressDto.from(shipment.pickupAddress()),
+        shipment.pickupArea(),
+        AddressDto.from(shipment.dropoffAddress()),
+        shipment.dropoffArea(),
+        shipment.windowStart(),
+        shipment.windowEnd(),
+        shipment.notes(),
         shipment.status().name(),
-        shipment.customerName(),
-        shipment.stopLabel(),
-        assignment);
+        assignedDriverId,
+        assignedVehicleId,
+        assignment,
+        null);
+  }
+
+  private AssignShipmentResponse toAssignResponse(
+      Shipment shipment,
+      AssignShipmentResponse.DriverQueueSnippet queue
+  ) {
+    AssignmentResponse assignment = toAssignmentResponse(shipment.assignment());
+    return new AssignShipmentResponse(
+        shipment.id(),
+        AddressDto.from(shipment.pickupAddress()),
+        shipment.pickupArea(),
+        AddressDto.from(shipment.dropoffAddress()),
+        shipment.dropoffArea(),
+        shipment.windowStart(),
+        shipment.windowEnd(),
+        shipment.notes(),
+        shipment.status().name(),
+        shipment.assignment().driverId(),
+        shipment.assignment().vehicleId(),
+        assignment,
+        queue);
   }
 }

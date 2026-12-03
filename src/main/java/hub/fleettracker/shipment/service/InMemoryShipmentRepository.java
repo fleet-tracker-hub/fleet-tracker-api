@@ -1,5 +1,6 @@
 package hub.fleettracker.shipment.service;
 
+import hub.fleettracker.shipment.domain.Address;
 import hub.fleettracker.shipment.domain.Shipment;
 import hub.fleettracker.shipment.domain.ShipmentStatus;
 import jakarta.annotation.PostConstruct;
@@ -14,16 +15,35 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class InMemoryShipmentRepository implements ShipmentRepository {
 
-  public static final String SHIPMENT_1 = "shp_01JDEMO000000000000000001";
-  public static final String SHIPMENT_2 = "shp_01JDEMO000000000000000002";
-  public static final String VEHICLE_1 = "veh_01JDEMO000000000000000001";
+  public static final String SHIPMENT_1 = "PL-1042";
+  public static final String SHIPMENT_2 = "PL-1043";
+  public static final String VEHICLE_VAN_18 = "veh_van_18";
+  public static final String VEHICLE_SPRINTER_4 = "veh_sprinter_4";
 
   private final Map<String, Shipment> shipments = new ConcurrentHashMap<>();
 
   @PostConstruct
   void seed() {
-    save(new Shipment(SHIPMENT_1, "Harbor Coffee", "12 Atlantic Ave", ShipmentStatus.booked));
-    save(new Shipment(SHIPMENT_2, "North End Bikes", "88 Hanover St", ShipmentStatus.booked));
+    save(new Shipment(
+        SHIPMENT_1,
+        new Address("931 Monroe Dr NE", "Atlanta", "GA", "30308"),
+        "Midtown",
+        new Address("660 Irwin St NE", "Atlanta", "GA", "30312"),
+        "Old Fourth Ward",
+        "09:00",
+        "11:00",
+        "Buzz suite 4B",
+        ShipmentStatus.unassigned));
+    save(new Shipment(
+        SHIPMENT_2,
+        new Address("1038 N Highland Ave NE", "Atlanta", "GA", "30306"),
+        "Virginia-Highland",
+        new Address("299 N Highland Ave NE", "Atlanta", "GA", "30307"),
+        "Inman Park",
+        "11:30",
+        "13:00",
+        null,
+        ShipmentStatus.unassigned));
   }
 
   @Override
@@ -39,9 +59,16 @@ public class InMemoryShipmentRepository implements ShipmentRepository {
   }
 
   @Override
-  public Collection<Shipment> findByDriver(UUID driverUserId) {
+  public Collection<Shipment> findByStatus(ShipmentStatus status) {
     return findAll().stream()
-        .filter(shipment -> shipment.isAssignedTo(driverUserId))
+        .filter(shipment -> shipment.status() == status)
+        .toList();
+  }
+
+  @Override
+  public Collection<Shipment> findByDriver(UUID driverId) {
+    return findAll().stream()
+        .filter(shipment -> shipment.isAssignedTo(driverId))
         .toList();
   }
 

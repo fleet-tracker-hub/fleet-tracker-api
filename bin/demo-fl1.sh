@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# FL-1 acceptance demo against a running shipment-api (default http://localhost:18080).
+# FL-1 acceptance demo against a running fleet-tracker-api (default http://localhost:18080).
 set -euo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:18080}"
-ADMIN="00000000-0000-4000-a000-000000000001"
+MANAGER="00000000-0000-4000-a000-000000000001"
 AVERY="00000000-0000-4000-a000-000000000002"
 JORDAN="00000000-0000-4000-a000-000000000003"
-SHIPMENT="shp_01JDEMO000000000000000001"
-VEHICLE="veh_01JDEMO000000000000000001"
+SHIPMENT="PL-1042"
+VEHICLE="veh_van_18"
 
 auth() { echo "Authorization: Bearer $1"; }
 
@@ -15,11 +15,15 @@ echo "== health =="
 curl -sS "$BASE_URL/v1/health"
 echo
 
-echo "== dispatcher assigns Avery + vehicle =="
+echo "== unassigned queue =="
+curl -sS "$BASE_URL/v1/shipments?status=unassigned" -H "$(auth "$MANAGER")"
+echo
+
+echo "== manager assigns Avery + Van 18 =="
 curl -sS -X POST "$BASE_URL/v1/shipments/$SHIPMENT/assignment" \
-  -H "$(auth "$ADMIN")" \
+  -H "$(auth "$MANAGER")" \
   -H "Content-Type: application/json" \
-  -d "{\"vehicleId\":\"$VEHICLE\",\"driverUserId\":\"$AVERY\",\"notes\":\"Priority stop\"}"
+  -d "{\"driverId\":\"$AVERY\",\"vehicleId\":\"$VEHICLE\",\"notes\":\"Customer prefers rear alley\"}"
 echo
 
 echo "== Avery (assigned) GET shipment — expect 200 =="
@@ -36,18 +40,18 @@ curl -sS -o /tmp/fl1-jordan-get.json -w "HTTP %{http_code}\n" \
 cat /tmp/fl1-jordan-get.json
 echo
 
-echo "== Jordan arrive — expect 403 =="
-curl -sS -o /tmp/fl1-jordan-arrive.json -w "HTTP %{http_code}\n" \
-  -X POST "$BASE_URL/v1/shipments/$SHIPMENT/delivery-actions/arrive" \
+echo "== Jordan en-route — expect 403 =="
+curl -sS -o /tmp/fl1-jordan-enroute.json -w "HTTP %{http_code}\n" \
+  -X POST "$BASE_URL/v1/shipments/$SHIPMENT/delivery-actions/en-route" \
   -H "$(auth "$JORDAN")"
-cat /tmp/fl1-jordan-arrive.json
+cat /tmp/fl1-jordan-enroute.json
 echo
 
-echo "== Avery arrive — expect 200 =="
-curl -sS -o /tmp/fl1-avery-arrive.json -w "HTTP %{http_code}\n" \
-  -X POST "$BASE_URL/v1/shipments/$SHIPMENT/delivery-actions/arrive" \
+echo "== Avery en-route — expect 200 =="
+curl -sS -o /tmp/fl1-avery-enroute.json -w "HTTP %{http_code}\n" \
+  -X POST "$BASE_URL/v1/shipments/$SHIPMENT/delivery-actions/en-route" \
   -H "$(auth "$AVERY")"
-cat /tmp/fl1-avery-arrive.json
+cat /tmp/fl1-avery-enroute.json
 echo
 
 echo "== Avery driver queue =="
@@ -57,11 +61,10 @@ echo
 python3 - <<'PY'
 import json
 jordan=json.load(open("/tmp/fl1-jordan-get.json"))
-assert jordan.get("status")==403 or jordan.get("reasonCode")=="NOT_ASSIGNED_DRIVER", jordan
-# problem+json uses status field 403
 assert jordan["status"]==403, jordan
 assert jordan["reasonCode"]=="NOT_ASSIGNED_DRIVER", jordan
-avery_arrive=json.load(open("/tmp/fl1-avery-arrive.json"))
-assert avery_arrive["status"]=="arrived", avery_arrive
+assert jordan["callerRoles"]==["driver"], jordan
+avery=json.load(open("/tmp/fl1-avery-enroute.json"))
+assert avery["status"]=="en_route", avery
 print("FL-1 acceptance checks passed.")
 PY

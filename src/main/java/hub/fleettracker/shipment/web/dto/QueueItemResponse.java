@@ -1,11 +1,13 @@
 package hub.fleettracker.shipment.web.dto;
 
 public record QueueItemResponse(
-    String shipmentId,
+    String id,
     int sequence,
     String status,
-    String customerName,
-    String stopLabel,
-    String vehicleId
+    String pickupArea,
+    String dropoffArea,
+    String windowStart,
+    String windowEnd,
+    String assignedVehicleId
 ) {
 }

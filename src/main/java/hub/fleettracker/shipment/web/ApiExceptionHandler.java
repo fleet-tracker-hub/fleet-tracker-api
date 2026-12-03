@@ -48,7 +48,7 @@ public class ApiExceptionHandler {
             ex.getShipmentId(),
             ex.getCallerUserId(),
             ex.getCallerRoles(),
-            ex.getAssignedDriverUserId(),
+            ex.getAssignedDriverId(),
             ex.getReasonCode()));
   }
 

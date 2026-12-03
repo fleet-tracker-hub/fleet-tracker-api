@@ -9,7 +9,11 @@ public record FleetUser(UUID id, String email, List<String> roles) {
     return roles.contains(role);
   }
 
-  public boolean isAdmin() {
-    return hasRole(FleetRoles.ADMIN);
+  public boolean isManager() {
+    return hasRole(FleetRoles.MANAGER);
+  }
+
+  public boolean isDriver() {
+    return hasRole(FleetRoles.DRIVER);
   }
 }

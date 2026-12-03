@@ -3,16 +3,16 @@ server:
 
 spring:
   application:
-    name: shipment-api
+    name: fleet-tracker-api
   autoconfigure:
-    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
 fleet:
   auth:
     # Local demo: Authorization: Bearer <userId-uuid>
-    # Matches FusionAuth kickstart personas under services/support.
+    # Matches FusionAuth kickstart personas in fleet-tracker-platform services/support.
     mode: bearer-user-id
 
 logging:
   level:
-    hub.fleettracker.shipment: INFO
+    org.springframework.security: INFO
