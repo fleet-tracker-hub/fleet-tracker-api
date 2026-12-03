@@ -24,6 +24,12 @@ public class InMemoryShipmentRepository implements ShipmentRepository {
 
   @PostConstruct
   void seed() {
+    reset();
+  }
+
+  /** Clears and reseeds demo Peach Line shipments (tests / local reset). */
+  public void reset() {
+    shipments.clear();
     save(new Shipment(
         SHIPMENT_1,
         new Address("931 Monroe Dr NE", "Atlanta", "GA", "30308"),

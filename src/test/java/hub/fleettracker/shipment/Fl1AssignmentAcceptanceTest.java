@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import hub.fleettracker.shipment.security.DemoUsers;
 import hub.fleettracker.shipment.service.InMemoryShipmentRepository;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,8 +21,18 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class Fl1AssignmentAcceptanceTest {
 
+  private static final UUID VIEWER_SAM = UUID.fromString("00000000-0000-4000-a000-000000000004");
+
   @Autowired
   MockMvc mockMvc;
+
+  @Autowired
+  InMemoryShipmentRepository repository;
+
+  @BeforeEach
+  void resetSeed() {
+    repository.reset();
+  }
 
   @Test
   void managerAssigns_assignedDriverCanAct_secondDriverForbidden() throws Exception {
@@ -61,6 +73,13 @@ class Fl1AssignmentAcceptanceTest {
         .andExpect(jsonPath("$.assignment.driverId").value(DemoUsers.DRIVER_AVERY.toString()))
         .andExpect(jsonPath("$.queue.items[0].id").value(InMemoryShipmentRepository.SHIPMENT_1));
 
+    mockMvc.perform(post("/v1/shipments/{id}/assignment", InMemoryShipmentRepository.SHIPMENT_1)
+            .header(HttpHeaders.AUTHORIZATION, bearer(DemoUsers.MANAGER_ALEX))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(assignBody))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.reasonCode").value("ALREADY_ASSIGNED"));
+
     mockMvc.perform(get("/v1/shipments")
             .param("status", "assigned")
             .header(HttpHeaders.AUTHORIZATION, bearer(DemoUsers.MANAGER_ALEX)))
@@ -80,6 +99,11 @@ class Fl1AssignmentAcceptanceTest {
         .andExpect(jsonPath("$.assignedDriverId").value(DemoUsers.DRIVER_AVERY.toString()))
         .andExpect(jsonPath("$.callerRoles[0]").value("driver"));
 
+    mockMvc.perform(get("/v1/shipments/{id}", InMemoryShipmentRepository.SHIPMENT_1)
+            .header(HttpHeaders.AUTHORIZATION, bearer(VIEWER_SAM)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.reasonCode").value("FORBIDDEN_ROLE"));
+
     mockMvc.perform(post("/v1/shipments/{id}/delivery-actions/en-route", InMemoryShipmentRepository.SHIPMENT_1)
             .header(HttpHeaders.AUTHORIZATION, bearer(DemoUsers.DRIVER_JORDAN)))
         .andExpect(status().isForbidden())
@@ -95,9 +119,22 @@ class Fl1AssignmentAcceptanceTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.driverId").value(DemoUsers.DRIVER_AVERY.toString()))
         .andExpect(jsonPath("$.items[0].id").value(InMemoryShipmentRepository.SHIPMENT_1));
+
+    mockMvc.perform(get("/v1/drivers/me/queue")
+            .header(HttpHeaders.AUTHORIZATION, bearer(DemoUsers.MANAGER_ALEX)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.reasonCode").value("DRIVER_REQUIRED"));
   }
 
-  private static String bearer(java.util.UUID userId) {
+  @Test
+  void enRouteFromUnassignedIsConflict() throws Exception {
+    mockMvc.perform(post("/v1/shipments/{id}/delivery-actions/en-route", InMemoryShipmentRepository.SHIPMENT_1)
+            .header(HttpHeaders.AUTHORIZATION, bearer(DemoUsers.MANAGER_ALEX)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.reasonCode").value("INVALID_STATUS_TRANSITION"));
+  }
+
+  private static String bearer(UUID userId) {
     return "Bearer " + userId;
   }
 }

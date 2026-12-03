@@ -69,6 +69,12 @@ public class ShipmentService {
     }
 
     Shipment shipment = requireShipment(shipmentId);
+    if (shipment.status() != ShipmentStatus.unassigned) {
+      throw new ShipmentConflictException(
+          shipment.id(),
+          "ALREADY_ASSIGNED",
+          "Shipment " + shipment.id() + " is " + shipment.status().name() + " and cannot be assigned again.");
+    }
     Assignment assignment = new Assignment(
         request.vehicleId(),
         request.driverId(),
@@ -98,12 +104,23 @@ public class ShipmentService {
   public ShipmentResponse markEnRoute(String shipmentId, FleetUser caller) {
     Shipment shipment = requireShipment(shipmentId);
     assertCanReadOrMutate(shipment, caller, "mutate");
+    if (shipment.status() == ShipmentStatus.en_route) {
+      return toShipmentResponse(shipment);
+    }
+    if (shipment.status() != ShipmentStatus.assigned) {
+      throw new ShipmentConflictException(
+          shipment.id(),
+          "INVALID_STATUS_TRANSITION",
+          "Shipment " + shipment.id() + " is " + shipment.status().name()
+              + "; only assigned shipments can be marked en_route.");
+    }
     shipment.markEnRoute();
     repository.save(shipment);
     return toShipmentResponse(shipment);
   }
 
   public DriverQueueResponse driverQueue(FleetUser caller) {
+    requireDriver(caller);
     List<QueueItemResponse> items = queueItemsForDriver(caller.id());
     return new DriverQueueResponse(caller.id(), Instant.now(clock), items);
   }
@@ -112,22 +129,43 @@ public class ShipmentService {
     if (caller.isManager()) {
       return;
     }
-    if (shipment.isAssignedTo(caller.id())) {
+    if (caller.isDriver() && shipment.isAssignedTo(caller.id())) {
       return;
     }
     UUID assignedDriver = shipment.assignment() == null ? null : shipment.assignment().driverId();
     String verb = "retrieve".equals(action) ? "retrieve" : "mutate";
+    if (caller.isDriver()) {
+      throw new AssignmentNotPermittedException(
+          shipment.id(),
+          caller.id(),
+          caller.roles(),
+          assignedDriver,
+          "NOT_ASSIGNED_DRIVER",
+          "Caller is authenticated as a driver but is not assigned to shipment "
+              + shipment.id()
+              + " and cannot "
+              + verb
+              + " it.");
+    }
     throw new AssignmentNotPermittedException(
         shipment.id(),
         caller.id(),
         caller.roles(),
         assignedDriver,
-        "NOT_ASSIGNED_DRIVER",
-        "Caller is authenticated as a driver but is not assigned to shipment "
-            + shipment.id()
-            + " and cannot "
-            + verb
-            + " it.");
+        "FORBIDDEN_ROLE",
+        "Caller roles " + caller.roles() + " cannot " + verb + " shipment " + shipment.id() + ".");
+  }
+
+  private void requireDriver(FleetUser caller) {
+    if (!caller.isDriver()) {
+      throw new AssignmentNotPermittedException(
+          null,
+          caller.id(),
+          caller.roles(),
+          null,
+          "DRIVER_REQUIRED",
+          "Only a driver may access the driver queue.");
+    }
   }
 
   private void requireManager(FleetUser caller) {
