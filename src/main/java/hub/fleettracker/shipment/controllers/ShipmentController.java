@@ -5,6 +5,7 @@ import hub.fleettracker.shipment.generated.openapi.model.AssignShipmentRequest;
 import hub.fleettracker.shipment.generated.openapi.model.AssignShipmentResponse;
 import hub.fleettracker.shipment.generated.openapi.model.Shipment;
 import hub.fleettracker.shipment.generated.openapi.model.ShipmentListResponse;
+import hub.fleettracker.shipment.mapper.OpenApiMapper;
 import hub.fleettracker.shipment.security.SecuritySupport;
 import hub.fleettracker.shipment.service.ShipmentService;
 import org.springframework.http.ResponseEntity;

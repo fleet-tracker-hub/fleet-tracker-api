@@ -2,6 +2,7 @@ package hub.fleettracker.shipment.controllers;
 
 import hub.fleettracker.shipment.generated.openapi.VehiclesApi;
 import hub.fleettracker.shipment.generated.openapi.model.VehicleListResponse;
+import hub.fleettracker.shipment.mapper.OpenApiMapper;
 import hub.fleettracker.shipment.security.SecuritySupport;
 import hub.fleettracker.shipment.service.ShipmentService;
 import org.springframework.http.ResponseEntity;

@@ -3,6 +3,7 @@ package hub.fleettracker.shipment.controllers;
 import hub.fleettracker.shipment.generated.openapi.DriversApi;
 import hub.fleettracker.shipment.generated.openapi.model.DriverListResponse;
 import hub.fleettracker.shipment.generated.openapi.model.DriverQueue;
+import hub.fleettracker.shipment.mapper.OpenApiMapper;
 import hub.fleettracker.shipment.security.SecuritySupport;
 import hub.fleettracker.shipment.service.ShipmentService;
 import org.springframework.http.ResponseEntity;

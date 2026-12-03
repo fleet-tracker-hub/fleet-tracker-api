@@ -1,4 +1,4 @@
-package hub.fleettracker.shipment.controllers;
+package hub.fleettracker.shipment.mapper;
 
 import hub.fleettracker.shipment.generated.openapi.model.Address;
 import hub.fleettracker.shipment.generated.openapi.model.AssignShipmentResponse;
