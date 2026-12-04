@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FL-1 acceptance demo against a running fleet-tracker-api (default http://localhost:18080).
+# FL-1 acceptance demo against a running fleet-tracker-backend (default http://localhost:18080).
 set -euo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:18080}"

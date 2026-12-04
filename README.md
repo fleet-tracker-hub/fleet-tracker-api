@@ -1,14 +1,12 @@
-# fleet-tracker-api
+# fleet-tracker-backend
 
-Backend API for Fleet Tracker Hub.
+Backend implementation for Fleet Tracker Hub (formerly `fleet-tracker-api`).
 
 - **Java 25**
 - **Maven**
 - **Spring Boot 4.2.0**
 
-FL-1: Peach Line Dispatch — list unassigned/assigned shipments, available drivers/vehicles, assign (`driverId` + `vehicleId`), driver queue. A second driver cannot retrieve or update a shipment by id (`403 NOT_ASSIGNED_DRIVER`).
-
-Staff statuses: `unassigned` | `assigned` | `en_route`. Shipment ids: `PL-1042`, …
+Implements [`fleet-tracker-api-spec`](https://github.com/fleet-tracker-hub/fleet-tracker-api-spec) (OpenAPI-first). FL-1: Peach Line Dispatch — list/assign shipments, driver queue, `403 NOT_ASSIGNED_DRIVER` / `409 ALREADY_ASSIGNED`.
 
 ## Run
 
@@ -27,9 +25,19 @@ Local auth: `Authorization: Bearer <user-uuid>` (FusionAuth persona ids). Roles:
 
 ## OpenAPI
 
-FL-1 contract: `src/main/openapi/openapi.yaml` (canonical also in `fleet-tracker-platform/contracts/fleet-api/openapi.yaml`).
+Canonical spec: **[fleet-tracker-api-spec](https://github.com/fleet-tracker-hub/fleet-tracker-api-spec)**.
 
-`mvn generate-sources` / `mvn test` runs `openapi-generator-maven-plugin` → interfaces under `hub.fleettracker.shipment.generated.openapi`.
+From `fleet-tracker-platform`:
+
+```bash
+./bin/update-source.sh api-spec backend
+# source/api-spec/openapi.yaml  ← used by codegen
+# source/backend
+```
+
+`mvn generate-sources` / `mvn test` run `openapi-generator-maven-plugin` → `hub.fleettracker.shipment.generated.openapi`.
+
+Default `openapi.spec.path` = `../api-spec/openapi.yaml` (platform sibling). If that file is missing, the `vendored-openapi` profile uses `src/main/openapi/openapi.yaml` (keep in sync with api-spec).
 
 ## Test
 
@@ -39,11 +47,7 @@ mvn test
 
 ## Platform checkout
 
-From `fleet-tracker-platform`:
-
 ```bash
-./bin/update-source.sh backend
-# → source/backend
+./bin/update-source.sh api-spec backend
+cd source/backend
 ```
-
-Contract source of truth: `fleet-tracker-platform/contracts/fleet-api/`.

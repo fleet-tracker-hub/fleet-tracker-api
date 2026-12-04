@@ -12,16 +12,16 @@
   </parent>
 
   <groupId>hub.fleettracker</groupId>
-  <artifactId>fleet-tracker-api</artifactId>
+  <artifactId>fleet-tracker-backend</artifactId>
   <version>0.1.0-SNAPSHOT</version>
-  <name>fleet-tracker-api</name>
-  <description>Fleet Tracker backend API (Java 25, Spring Boot)</description>
+  <name>fleet-tracker-backend</name>
+  <description>Fleet Tracker backend (Java 25, Spring Boot) — implements fleet-tracker-api-spec</description>
 
   <properties>
     <java.version>25</java.version>
     <openapi-generator.version>7.14.0</openapi-generator.version>
-    <!-- Canonical copy also lives in fleet-tracker-platform/contracts/fleet-api/openapi.yaml -->
-    <openapi.spec.path>${project.basedir}/src/main/openapi/openapi.yaml</openapi.spec.path>
+    <!-- Platform layout: source/backend + source/api-spec. Override with -Dopenapi.spec.path=... -->
+    <openapi.spec.path>${project.basedir}/../api-spec/openapi.yaml</openapi.spec.path>
   </properties>
 
   <dependencies>
@@ -134,4 +134,20 @@
       </plugin>
     </plugins>
   </build>
+
+  <!-- When api-spec sibling is missing (standalone checkout), use vendored copy -->
+  <profiles>
+    <profile>
+      <id>vendored-openapi</id>
+      <activation>
+        <file>
+          <missing>${project.basedir}/../api-spec/openapi.yaml</missing>
+        </file>
+      </activation>
+      <properties>
+        <openapi.spec.path>${project.basedir}/src/main/openapi/openapi.yaml</openapi.spec.path>
+      </properties>
+    </profile>
+  </profiles>
 </project>
+

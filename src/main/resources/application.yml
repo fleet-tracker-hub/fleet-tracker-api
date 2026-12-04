@@ -3,7 +3,7 @@ server:
 
 spring:
   application:
-    name: fleet-tracker-api
+    name: fleet-tracker-backend
   autoconfigure:
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
