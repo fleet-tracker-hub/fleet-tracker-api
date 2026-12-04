@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 public record AssignShipmentRequest(
+    @NotNull UUID driverId,
     @NotBlank String vehicleId,
-    @NotNull UUID driverUserId,
     String notes
 ) {
 }

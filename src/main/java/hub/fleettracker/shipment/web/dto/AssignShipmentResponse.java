@@ -1,15 +1,28 @@
 package hub.fleettracker.shipment.web.dto;
 
+import java.util.List;
+import java.util.UUID;
+
+/** Assign returns the full shipment body plus a driver queue snippet. */
 public record AssignShipmentResponse(
-    String shipmentId,
+    String id,
+    AddressDto pickupAddress,
+    String pickupArea,
+    AddressDto dropoffAddress,
+    String dropoffArea,
+    String windowStart,
+    String windowEnd,
+    String notes,
     String status,
+    UUID assignedDriverId,
+    String assignedVehicleId,
     AssignmentResponse assignment,
     DriverQueueSnippet queue
 ) {
   public record DriverQueueSnippet(
-      java.util.UUID driverUserId,
+      UUID driverId,
       int position,
-      java.util.List<QueueItemResponse> items
+      List<QueueItemResponse> items
   ) {
   }
 }

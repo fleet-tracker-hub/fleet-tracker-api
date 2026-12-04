@@ -5,8 +5,8 @@ import java.util.UUID;
 
 public record Assignment(
     String vehicleId,
-    UUID driverUserId,
+    UUID driverId,
     Instant assignedAt,
-    UUID assignedByUserId
+    UUID assignedById
 ) {
 }

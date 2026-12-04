@@ -1,10 +1,7 @@
 package hub.fleettracker.shipment.domain;
 
 public enum ShipmentStatus {
-  booked,
+  unassigned,
   assigned,
-  in_transit,
-  arrived,
-  delivered,
-  exception
+  en_route
 }

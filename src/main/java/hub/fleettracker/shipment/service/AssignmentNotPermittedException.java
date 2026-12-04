@@ -8,14 +8,14 @@ public final class AssignmentNotPermittedException extends RuntimeException {
   private final String shipmentId;
   private final UUID callerUserId;
   private final List<String> callerRoles;
-  private final UUID assignedDriverUserId;
+  private final UUID assignedDriverId;
   private final String reasonCode;
 
   public AssignmentNotPermittedException(
       String shipmentId,
       UUID callerUserId,
       List<String> callerRoles,
-      UUID assignedDriverUserId,
+      UUID assignedDriverId,
       String reasonCode,
       String detail
   ) {
@@ -23,7 +23,7 @@ public final class AssignmentNotPermittedException extends RuntimeException {
     this.shipmentId = shipmentId;
     this.callerUserId = callerUserId;
     this.callerRoles = List.copyOf(callerRoles);
-    this.assignedDriverUserId = assignedDriverUserId;
+    this.assignedDriverId = assignedDriverId;
     this.reasonCode = reasonCode;
   }
 
@@ -39,8 +39,8 @@ public final class AssignmentNotPermittedException extends RuntimeException {
     return callerRoles;
   }
 
-  public UUID getAssignedDriverUserId() {
-    return assignedDriverUserId;
+  public UUID getAssignedDriverId() {
+    return assignedDriverId;
   }
 
   public String getReasonCode() {

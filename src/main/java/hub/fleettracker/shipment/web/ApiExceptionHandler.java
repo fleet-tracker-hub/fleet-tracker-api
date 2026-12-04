@@ -1,6 +1,7 @@
 package hub.fleettracker.shipment.web;
 
 import hub.fleettracker.shipment.service.AssignmentNotPermittedException;
+import hub.fleettracker.shipment.service.ShipmentConflictException;
 import hub.fleettracker.shipment.service.ShipmentNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -48,7 +49,24 @@ public class ApiExceptionHandler {
             ex.getShipmentId(),
             ex.getCallerUserId(),
             ex.getCallerRoles(),
-            ex.getAssignedDriverUserId(),
+            ex.getAssignedDriverId(),
+            ex.getReasonCode()));
+  }
+
+  @ExceptionHandler(ShipmentConflictException.class)
+  ResponseEntity<ProblemDetails> conflict(ShipmentConflictException ex, HttpServletRequest request) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(new ProblemDetails(
+            "https://fleet-tracker.local/problems/shipment-conflict",
+            "Shipment conflict",
+            409,
+            ex.getMessage(),
+            request.getRequestURI(),
+            ex.getShipmentId(),
+            null,
+            null,
+            null,
             ex.getReasonCode()));
   }
 
